@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>荘 BREAKER</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#000;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100vh; overflow:hidden; font-family:'Orbitron',monospace;
+  }
+  #stars { position:fixed; inset:0; z-index:0;
+    background: radial-gradient(ellipse at 30% 40%, #00071a 0%, transparent 60%),
+                radial-gradient(ellipse at 70% 70%, #001209 0%, transparent 60%), #000; }
+  #stars canvas { position:absolute; inset:0; }
+  body::after { content:''; position:fixed; inset:0; z-index:999; pointer-events:none;
+    background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.08) 3px,rgba(0,0,0,0.08) 4px); }
+  #wrapper { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #title { font-size:clamp(14px,3.5vw,22px); letter-spacing:.5em; color:#0ff;
+    text-shadow:0 0 8px #0ff,0 0 24px #0ff,0 0 50px #0ff9; animation:pulse 3s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.7} }
+  #hud { display:flex; gap:24px; font-size:clamp(10px,2.5vw,13px); letter-spacing:.15em; }
+  .hv { color:#0ff; text-shadow:0 0 6px #0ff; }
+  .hl { color:#334; font-size:.8em; }
+  #canvasWrap { position:relative; }
+  #gc { display:block; border:1px solid #0ff3; box-shadow:0 0 30px #0ff2, 0 0 80px #0ff1; }
+  #overlay { position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:16px;
+    background:rgba(0,0,0,.85); backdrop-filter:blur(6px); }
+  .ol-kanji { font-size:clamp(55px,16vw,100px); color:#0ff;
+    text-shadow:0 0 20px #0ff,0 0 60px #0ff,0 0 120px #0ffb; line-height:1;
+    animation:kanjiFloat 3s ease-in-out infinite; }
+  @keyframes kanjiFloat { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-8px) scale(1.03)} }
+  .ol-title { font-size:clamp(15px,4vw,24px); letter-spacing:.35em; color:#fff; text-shadow:0 0 10px #0ff8; }
+  .ol-sub { font-size:clamp(10px,2.5vw,13px); color:#556; letter-spacing:.12em; text-align:center; line-height:1.9; }
+  .ol-stage { font-size:clamp(28px,8vw,52px); font-weight:900; letter-spacing:.2em;
+    background:linear-gradient(90deg,#0ff,#fff,#0ff); -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent; animation:shimmer 1.5s linear infinite; background-size:200%; }
+  @keyframes shimmer { 0%{background-position:0%} 100%{background-position:200%} }
+  .ol-allclear { font-size:clamp(30px,8vw,56px); font-weight:900; letter-spacing:.1em;
+    background:linear-gradient(90deg,#ffd000,#ff6a00,#ff2d55,#ffd000);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    animation:shimmer 2s linear infinite; background-size:300%; }
+  .neon-btn { padding:11px 36px; background:transparent; border:2px solid #0ff; color:#0ff;
+    font-family:'Orbitron',monospace; font-size:12px; font-weight:700; letter-spacing:.25em;
+    cursor:pointer; text-transform:uppercase; box-shadow:0 0 16px #0ff4, inset 0 0 16px #0ff1;
+    transition:all .2s; clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%); }
+  .neon-btn:hover { background:#0ff2; box-shadow:0 0 40px #0ffb, inset 0 0 24px #0ff4; transform:scale(1.04); }
+  .stage-dots { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; max-width:220px; }
+  .sdot { width:13px; height:13px; border-radius:50%; border:1.5px solid #0ff4; background:#0ff1; transition:all .3s; }
+  .sdot.done { background:#0ff; box-shadow:0 0 6px #0ff; border-color:#0ff; }
+  .sdot.current { background:#fff; box-shadow:0 0 10px #fff; border-color:#fff; animation:pulse .8s ease-in-out infinite; }
+  .sdot.allclear { background:#ffd000; box-shadow:0 0 8px #ffd000; border-color:#ffd000; }
+</style>
+</head>
+<body>
+<div id="stars"><canvas id="starfield"></canvas></div>
+<div id="wrapper">
+  <div id="title">◈ 荘 BREAKER ◈</div>
+  <div id="hud">
+    <div><div class="hl">SCORE</div><div class="hv" id="sv">0</div></div>
+    <div><div class="hl">STAGE</div><div class="hv" id="stv">1/10</div></div>
+    <div><div class="hl">LIVES</div><div class="hv" id="liv">❤ ❤ ❤</div></div>
+  </div>
+  <div id="canvasWrap">
+    <canvas id="gc"></canvas>
+    <div id="overlay">
+      <div class="ol-kanji">荘</div>
+      <div class="ol-title">BREAKER</div>
+      <div class="ol-sub">「荘」でボールを跳ね返せ<br>全10ステージ制覇せよ！<br>クリック / タップ で発射</div>
+      <button class="neon-btn" onclick="startGame()">▶ START</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Starfield ─────────────────────────────────────────
+const sfc=document.getElementById('starfield'), sctx=sfc.getContext('2d');
+let stars=[];
+function initStars(){
+  sfc.width=window.innerWidth; sfc.height=window.innerHeight;
+  stars=Array.from({length:200},()=>({x:Math.random()*sfc.width,y:Math.random()*sfc.height,
+    r:Math.random()*1.4+.2,speed:Math.random()*.35+.04,bright:Math.random()}));
+}
+function animStars(){
+  sctx.clearRect(0,0,sfc.width,sfc.height);
+  stars.forEach(s=>{
+    s.bright+=.02; if(s.bright>Math.PI*2)s.bright=0;
+    sctx.beginPath(); sctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    sctx.fillStyle=`rgba(150,220,255,${.3+.5*Math.abs(Math.sin(s.bright))})`; sctx.fill();
+    s.y+=s.speed; if(s.y>sfc.height){s.y=0;s.x=Math.random()*sfc.width;}
+  });
+  requestAnimationFrame(animStars);
+}
+initStars(); animStars();
+window.addEventListener('resize',initStars);
+
+// ── Canvas ────────────────────────────────────────────
+const gc=document.getElementById('gc'), ctx=gc.getContext('2d');
+function getSize(){
+  const maxW=Math.min(window.innerWidth-32,460), maxH=Math.min(window.innerHeight-150,620);
+  const w=Math.min(maxW,maxH*.78);
+  return {w:Math.floor(w),h:Math.floor(w*1.28)};
+}
+let {w:W,h:H}=getSize();
+gc.width=W; gc.height=H;
+
+// ── State ─────────────────────────────────────────────
+const MAX_STAGE=10;
+let score=0, lives=3, stage=1;
+let animId, gameRunning=false;
+let particles=[], bubbles=[];
+let stageFlash=0;
+
+// ── Stage config ──────────────────────────────────────
+function stageCfg(s){
+  return {
+    rows: Math.min(4+Math.floor((s-1)/2), 8),
+    cols: Math.min(6+Math.floor((s-1)/3), 9),
+    hpMult: 1+Math.floor((s-1)/3),
+    baseSpd: H*(0.0075+(s-1)*0.0012),
+  };
+}
+
+// ── Paddle ────────────────────────────────────────────
+const KANJI='荘';
+const PAD={x:W/2, y:H-H*0.072, fontSize:Math.max(36,W*0.13)};
+PAD.w=PAD.fontSize*0.95; PAD.h=PAD.fontSize*0.95;
+
+// ── Ball ──────────────────────────────────────────────
+function newBall(){
+  const {baseSpd}=stageCfg(stage);
+  return {x:W/2, y:PAD.y-PAD.h/2-8,
+    vx:(Math.random()>.5?1:-1)*baseSpd*.72, vy:-baseSpd,
+    r:Math.max(7,W*0.016), launched:false, trail:[]};
+}
+let ball;
+
+function boostBall(){
+  if(!ball||!ball.launched) return;
+  const spd=Math.sqrt(ball.vx**2+ball.vy**2);
+  const maxSpd=H*0.026;
+  const newSpd=Math.min(spd*1.013, maxSpd);
+  const ratio=newSpd/spd;
+  ball.vx*=ratio; ball.vy*=ratio;
+}
+
+// ── Blocks ────────────────────────────────────────────
+const BCOLORS=[
+  {c:'#ff2d55',g:'#ff6b8a'},{c:'#ff6a00',g:'#ff9a4d'},
+  {c:'#ffd000',g:'#ffe566'},{c:'#00e676',g:'#69ffb0'},
+  {c:'#00e5ff',g:'#80f0ff'},{c:'#651fff',g:'#b388ff'},
+  {c:'#e91e8c',g:'#f06292'},{c:'#00bfa5',g:'#64ffda'},
+];
+let blocks=[];
+function initBlocks(){
+  blocks=[];
+  const {rows,cols,hpMult}=stageCfg(stage);
+  const gap=4, bw=(W-24)/cols-gap, bh=H*0.040;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const hp=Math.max(1,(rows-r)*hpMult);
+      const col=BCOLORS[r%BCOLORS.length];
+      blocks.push({x:12+c*(bw+gap),y:H*0.07+r*(bh+gap),w:bw,h:bh,
+        hp,maxHp:hp,...col,alive:true,shake:0});
+    }
+  }
+}
+
+// ── Speech bubbles ────────────────────────────────────
+const DLINES=['ぎゃ！','うわぁ！','いたい！','やられた！','ちくしょう！',
+  'なんで！','うそ！','あいたっ！','おわった…','もう終わり？',
+  'ひどい！','まじか！','やめて！','いやぁ！','ぐはっ！',
+  'くそ！','あ゛あ゛！','終了…','ざんねん！','ぼくはここまでか'];
+const HLINES=['いてっ','あつ！','やばい','ひびいた','もうちょっと！'];
+function spawnBubble(x,y,dead){
+  const pool=dead?DLINES:HLINES;
+  bubbles.push({x,y,text:pool[Math.floor(Math.random()*pool.length)],
+    life:1,decay:dead?.020:.036,vy:-1.3,dead});
+}
+function drawBubbles(){
+  bubbles.forEach(b=>{
+    if(b.life<=0) return;
+    ctx.save(); ctx.globalAlpha=Math.min(1,b.life*2);
+    const fs=b.dead?Math.max(11,W*.031):Math.max(9,W*.023);
+    ctx.font=`bold ${fs}px 'Noto Sans JP',sans-serif`;
+    const tw=ctx.measureText(b.text).width, pad=6, rad=6;
+    const bx=Math.max(rad+pad,Math.min(W-tw-pad*2-rad,b.x-tw/2-pad));
+    const by=b.y-fs-pad*2, bw2=tw+pad*2, bh2=fs+pad*2;
+    const tx=Math.max(bx+rad,Math.min(bx+bw2-rad,b.x));
+    ctx.shadowColor=b.dead?'#ff2d55':'#ffd000'; ctx.shadowBlur=10;
+    ctx.fillStyle=b.dead?'rgba(30,0,10,.92)':'rgba(20,18,0,.88)';
+    ctx.beginPath(); ctx.roundRect(bx,by,bw2,bh2,rad); ctx.fill();
+    ctx.strokeStyle=b.dead?'#ff2d55':'#ffd000'; ctx.lineWidth=1.5; ctx.shadowBlur=6; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tx-5,by+bh2); ctx.lineTo(tx+5,by+bh2); ctx.lineTo(tx,by+bh2+7);
+    ctx.closePath();
+    ctx.fillStyle=b.dead?'rgba(30,0,10,.92)':'rgba(20,18,0,.88)'; ctx.fill(); ctx.stroke();
+    ctx.shadowBlur=0; ctx.fillStyle=b.dead?'#ff6b8a':'#ffe566';
+    ctx.textAlign='left'; ctx.textBaseline='top'; ctx.fillText(b.text,bx+pad,by+pad);
+    ctx.restore();
+  });
+}
+
+// ── Particles ─────────────────────────────────────────
+function spawnParts(x,y,color,n=10){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, spd=Math.random()*4+1;
+    particles.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,
+      r:Math.random()*3+.5,color,life:1,decay:Math.random()*.035+.018});
+  }
+}
+
+// ── HUD ───────────────────────────────────────────────
+function updateHUD(){
+  document.getElementById('sv').textContent=score;
+  document.getElementById('stv').textContent=`${stage}/10`;
+  const h=['❤ ❤ ❤','❤ ❤ ✦','❤ ✦ ✦','✦ ✦ ✦'];
+  document.getElementById('liv').textContent=h[3-Math.max(0,Math.min(3,lives))];
+}
+
+function makeDots(cur){
+  return `<div class="stage-dots">${Array.from({length:MAX_STAGE},(_,i)=>{
+    const s=i+1, cls='sdot'+(s<cur?' done':s===cur?' current':cur>MAX_STAGE?' allclear':'');
+    return `<div class="${cls}"></div>`;
+  }).join('')}</div>`;
+}
+
+// ── Draw ──────────────────────────────────────────────
+function drawGrid(){
+  ctx.strokeStyle='rgba(0,255,255,0.03)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=28){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=28){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+}
+function drawBlock(b){
+  if(!b.alive) return;
+  ctx.save();
+  if(b.shake>0){ctx.translate((Math.random()-.5)*b.shake*2,0);b.shake*=.7;if(b.shake<.1)b.shake=0;}
+  ctx.shadowColor=b.g; ctx.shadowBlur=8*(b.hp/b.maxHp)+4;
+  const gr=ctx.createLinearGradient(b.x,b.y,b.x,b.y+b.h);
+  gr.addColorStop(0,b.c+'ff'); gr.addColorStop(1,b.c+'88');
+  ctx.fillStyle=gr; ctx.beginPath(); ctx.roundRect(b.x,b.y,b.w,b.h,3); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.12)';
+  ctx.beginPath(); ctx.roundRect(b.x+2,b.y+2,b.w-4,b.h*.4,2); ctx.fill();
+  if(b.maxHp>1){
+    for(let i=0;i<b.hp;i++){
+      ctx.fillStyle='rgba(255,255,255,.7)';
+      ctx.beginPath();
+      ctx.arc(b.x+b.w/2-(b.maxHp-1)*4+i*8,b.y+b.h-4,1.8,0,Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function drawBall(){
+  ball.trail.forEach((t,i)=>{
+    ctx.save(); ctx.globalAlpha=i/ball.trail.length*.4;
+    ctx.shadowColor='#0ff'; ctx.shadowBlur=10; ctx.fillStyle='#0ff';
+    ctx.beginPath(); ctx.arc(t.x,t.y,ball.r*(i/ball.trail.length),0,Math.PI*2); ctx.fill(); ctx.restore();
+  });
+  ctx.save(); ctx.shadowColor='#0ff'; ctx.shadowBlur=22;
+  const gr=ctx.createRadialGradient(ball.x-ball.r*.3,ball.y-ball.r*.3,ball.r*.1,ball.x,ball.y,ball.r);
+  gr.addColorStop(0,'#fff'); gr.addColorStop(.4,'#0ff'); gr.addColorStop(1,'#005566');
+  ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2); ctx.fill(); ctx.restore();
+}
+function drawPaddle(){
+  ctx.save();
+  const fs=PAD.fontSize;
+  ctx.font=`900 ${fs}px 'Noto Sans JP',serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(let i=4;i>=1;i--){ctx.shadowColor='#0ff';ctx.shadowBlur=i*12;
+    ctx.fillStyle=`rgba(0,255,255,${0.06*i})`;ctx.fillText(KANJI,PAD.x,PAD.y);}
+  const gr=ctx.createLinearGradient(PAD.x-fs/2,PAD.y-fs/2,PAD.x+fs/2,PAD.y+fs/2);
+  gr.addColorStop(0,'#00ffff');gr.addColorStop(.35,'#ffffff');
+  gr.addColorStop(.65,'#00e5ff');gr.addColorStop(1,'#00b4d8');
+  ctx.shadowColor='#0ff';ctx.shadowBlur=18;ctx.fillStyle=gr;ctx.fillText(KANJI,PAD.x,PAD.y);
+  const t=Date.now()/600%1, sy=PAD.y-fs/2+fs*t;
+  const sg=ctx.createLinearGradient(0,sy-8,0,sy+8);
+  sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,'rgba(255,255,255,.35)');sg.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.globalCompositeOperation='source-atop';
+  ctx.save();ctx.beginPath();ctx.rect(PAD.x-fs*.6,PAD.y-fs*.6,fs*1.2,fs*1.2);ctx.clip();
+  ctx.fillStyle=sg;ctx.fillRect(PAD.x-fs*.6,sy-8,fs*1.2,16);ctx.restore();
+  ctx.restore();
+}
+function drawStageFlash(){
+  if(stageFlash<=0) return;
+  ctx.save(); ctx.globalAlpha=Math.min(1,stageFlash)*.8;
+  ctx.font=`900 ${W*.25}px 'Orbitron',monospace`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.shadowColor='#0ff'; ctx.shadowBlur=50; ctx.fillStyle='#0ff';
+  ctx.fillText(`ST.${stage}`,W/2,H/2);
+  ctx.restore(); stageFlash-=.028;
+}
+
+// ── Physics ───────────────────────────────────────────
+function updateBall(){
+  if(!ball.launched){ball.x=PAD.x;ball.y=PAD.y-PAD.h/2-ball.r-2;return;}
+  ball.trail.push({x:ball.x,y:ball.y}); if(ball.trail.length>14)ball.trail.shift();
+  ball.x+=ball.vx; ball.y+=ball.vy;
+  if(ball.x-ball.r<0){ball.x=ball.r;ball.vx=Math.abs(ball.vx);}
+  if(ball.x+ball.r>W){ball.x=W-ball.r;ball.vx=-Math.abs(ball.vx);}
+  if(ball.y-ball.r<0){ball.y=ball.r;ball.vy=Math.abs(ball.vy);}
+
+  // Paddle collision
+  const ph=PAD.h*.9,pw=PAD.w*.85,px=PAD.x-pw/2,py=PAD.y-ph/2;
+  if(ball.vy>0&&ball.y+ball.r>=py&&ball.y+ball.r<=py+ph+6&&
+     ball.x>=px-ball.r&&ball.x<=px+pw+ball.r){
+    const hit=(ball.x-PAD.x)/(pw/2), angle=hit*62*(Math.PI/180);
+    const spd=Math.sqrt(ball.vx**2+ball.vy**2);
+    ball.vx=spd*Math.sin(angle); ball.vy=-spd*Math.cos(angle);
+    ball.y=py-ball.r-1; spawnParts(ball.x,ball.y,'#0ff',5);
+  }
+
+  // Bottom — lose life
+  if(ball.y-ball.r>H){
+    lives--; updateHUD();
+    if(lives<=0){endGame();return;}
+    ball=newBall(); spawnParts(W/2,H*.65,'#ff2d55',24);
+  }
+
+  // Block collision
+  for(const b of blocks){
+    if(!b.alive) continue;
+    if(ball.x+ball.r>b.x&&ball.x-ball.r<b.x+b.w&&
+       ball.y+ball.r>b.y&&ball.y-ball.r<b.y+b.h){
+      const ol=ball.x+ball.r-b.x,or2=b.x+b.w-(ball.x-ball.r);
+      const ot=ball.y+ball.r-b.y,ob=b.y+b.h-(ball.y-ball.r);
+      if(Math.min(ol,or2,ot,ob)===ot||Math.min(ol,or2,ot,ob)===ob) ball.vy*=-1; else ball.vx*=-1;
+      b.hp--; b.shake=3;
+      spawnParts(ball.x,ball.y,b.g,6);
+      score+=10*stage; updateHUD();
+      if(b.hp<=0){
+        b.alive=false;
+        spawnParts(b.x+b.w/2,b.y+b.h/2,b.c,16);
+        spawnBubble(b.x+b.w/2,b.y,true);
+        boostBall(); // ←ブロック破壊で加速！
+        score+=50*stage; updateHUD();
+      } else {
+        spawnBubble(b.x+b.w/2,b.y,false);
+      }
+      break;
+    }
+  }
+
+  // All blocks gone → stage clear
+  if(blocks.every(b=>!b.alive)){
+    cancelAnimationFrame(animId); gameRunning=false;
+    if(stage>=MAX_STAGE) showAllClear(); else showStageClear();
+  }
+}
+
+// ── Overlays ──────────────────────────────────────────
+function showStageClear(){
+  const ov=document.getElementById('overlay');
+  ov.innerHTML=`
+    <div class="ol-stage">STAGE ${stage} CLEAR!</div>
+    <div class="ol-sub" style="color:#aaa">SCORE: ${score}</div>
+    ${makeDots(stage+1)}
+    <button class="neon-btn" onclick="nextStage()">▶ STAGE ${stage+1} へ</button>
+  `;
+  ov.style.display='flex';
+}
+function showAllClear(){
+  const ov=document.getElementById('overlay');
+  ov.innerHTML=`
+    <div class="ol-allclear">ALL CLEAR!!</div>
+    <div class="ol-kanji" style="font-size:clamp(40px,11vw,78px);animation:kanjiFloat 2s ease-in-out infinite">荘</div>
+    <div class="ol-sub" style="color:#ffd000;font-size:clamp(11px,3vw,15px)">
+      全10ステージ制覇！おめでとう！<br>FINAL SCORE: <span style="color:#fff;font-size:1.3em">${score}</span>
+    </div>
+    ${makeDots(MAX_STAGE+1)}
+    <button class="neon-btn" style="border-color:#ffd000;color:#ffd000;
+      box-shadow:0 0 16px rgba(255,208,0,.4),inset 0 0 16px rgba(255,208,0,.1)"
+      onclick="startGame()">▶ もう一度</button>
+  `;
+  ov.style.display='flex';
+  // Fireworks burst
+  let fw=0;
+  const fwi=setInterval(()=>{
+    for(let j=0;j<4;j++){
+      spawnParts(Math.random()*W, Math.random()*H*.7,
+        ['#ffd000','#ff2d55','#0ff','#fff','#ff6a00'][Math.floor(Math.random()*5)],18);
+    }
+    if(++fw>12) clearInterval(fwi);
+  },250);
+  gameRunning=true; loop(); // keep loop for fireworks
+}
+function endGame(){
+  cancelAnimationFrame(animId); gameRunning=false;
+  const ov=document.getElementById('overlay');
+  ov.innerHTML=`
+    <div class="ol-kanji" style="font-size:clamp(50px,14vw,88px);color:#ff2d55;
+      text-shadow:0 0 20px #ff2d55,0 0 60px #ff2d55">荘</div>
+    <div class="ol-title" style="color:#ff2d55">GAME OVER</div>
+    <div class="ol-sub">STAGE: ${stage}/10 &nbsp;|&nbsp; SCORE: ${score}</div>
+    ${makeDots(stage)}
+    <button class="neon-btn" onclick="startGame()">▶ RETRY</button>
+  `;
+  ov.style.display='flex';
+}
+
+// ── Main loop ─────────────────────────────────────────
+function loop(){
+  ctx.clearRect(0,0,W,H); drawGrid();
+  ctx.fillStyle='rgba(255,45,85,0.04)'; ctx.fillRect(0,H-H*.05,W,H*.05);
+  blocks.forEach(drawBlock);
+  drawPaddle(); drawBall(); drawParticles(); drawBubbles(); drawStageFlash();
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.09;p.life-=p.decay;});
+  bubbles=bubbles.filter(b=>b.life>0);
+  bubbles.forEach(b=>{b.y+=b.vy;b.vy*=.92;b.life-=b.decay;});
+  if(gameRunning) updateBall();
+  animId=requestAnimationFrame(loop);
+}
+function drawParticles(){
+  particles.forEach(p=>{
+    ctx.save();ctx.globalAlpha=p.life;ctx.shadowColor=p.color;ctx.shadowBlur=8;
+    ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.restore();
+  });
+}
+
+// ── Game control ──────────────────────────────────────
+function startGame(){
+  document.getElementById('overlay').style.display='none';
+  score=0;lives=3;stage=1;updateHUD();
+  initBlocks();ball=newBall();PAD.x=W/2;
+  particles=[];bubbles=[];gameRunning=true;stageFlash=2;
+  if(animId) cancelAnimationFrame(animId);
+  loop();
+}
+function nextStage(){
+  document.getElementById('overlay').style.display='none';
+  stage++;updateHUD();
+  initBlocks();ball=newBall();PAD.x=W/2;
+  particles=[];bubbles=[];gameRunning=true;stageFlash=2;
+  if(animId) cancelAnimationFrame(animId);
+  loop();
+}
+
+// ── Input ─────────────────────────────────────────────
+gc.addEventListener('mousemove',e=>{
+  const r=gc.getBoundingClientRect();
+  PAD.x=Math.max(PAD.w/2,Math.min(W-PAD.w/2,e.clientX-r.left));
+});
+gc.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const r=gc.getBoundingClientRect();
+  PAD.x=Math.max(PAD.w/2,Math.min(W-PAD.w/2,e.touches[0].clientX-r.left));
+},{passive:false});
+gc.addEventListener('click',()=>{if(gameRunning&&ball&&!ball.launched)ball.launched=true;});
+gc.addEventListener('touchstart',()=>{if(gameRunning&&ball&&!ball.launched)ball.launched=true;});
+document.addEventListener('keydown',e=>{
+  if(e.key===' '&&gameRunning&&ball&&!ball.launched)ball.launched=true;
+  if(e.key==='ArrowLeft') PAD.x=Math.max(PAD.w/2,PAD.x-W*.05);
+  if(e.key==='ArrowRight') PAD.x=Math.min(W-PAD.w/2,PAD.x+W*.05);
+});
+window.addEventListener('resize',()=>{
+  const s=getSize();W=s.w;H=s.h;gc.width=W;gc.height=H;
+  PAD.fontSize=Math.max(36,W*0.13);PAD.w=PAD.fontSize*.95;PAD.h=PAD.fontSize*.95;PAD.y=H-H*.072;
+  if(ball) ball.r=Math.max(7,W*.016);
+});
+</script>
+
+</body>
+</html>
